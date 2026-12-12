@@ -1,6 +1,6 @@
 This is an AI generated Markdown viewer
 
-[use it](https://rodispantelis.github.io/tools/md-viewer/)
+[use it](https://rodispantelis.github.io/tools/md-viewer/index.html)
 
 Includes references to the following open source libraries:
 
