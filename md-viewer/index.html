@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Viewer</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel-bg: #f8f9fa;
+      --border: #dee2e6;
+      --text: #212529;
+      --muted: #6c757d;
+      --accent: #0d6efd;
+      --code-bg: #f1f3f5;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-bg);
+    }
+
+    header h1 {
+      font-size: 1rem;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button, .file-label, .btn-link {
+      font-size: 0.85rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    button:hover, .file-label:hover, .btn-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    input[type="file"] { display: none; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+
+    main.editor-closed {
+      grid-template-columns: 1fr;
+    }
+
+    #editor-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border-right: 1px solid var(--border);
+      background: var(--panel-bg);
+      overflow: hidden;
+    }
+
+    main.editor-closed #editor-pane {
+      display: none;
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg);
+    }
+
+    #close-editor {
+      padding: 0.15rem 0.45rem;
+      font-size: 0.95rem;
+      line-height: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    #close-editor:hover {
+      color: var(--text);
+      background: var(--code-bg);
+    }
+
+    #editor {
+      flex: 1;
+      width: 100%;
+      padding: 1.25rem;
+      border: none;
+      resize: none;
+      outline: none;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      background: var(--panel-bg);
+      color: var(--text);
+    }
+
+    #preview {
+      padding: 1.25rem 1.75rem;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
+
+    /* Rendered Markdown styles */
+    #preview h1, #preview h2, #preview h3 {
+      margin-top: 1.4em;
+      margin-bottom: 0.5em;
+      line-height: 1.25;
+    }
+    #preview h1, #preview h2 {
+      padding-bottom: 0.3em;
+      border-bottom: 1px solid var(--border);
+    }
+    #preview code {
+      background: var(--code-bg);
+      padding: 0.15em 0.35em;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.9em;
+    }
+    #preview pre {
+      background: var(--code-bg);
+      padding: 1rem;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+    #preview pre code {
+      background: none;
+      padding: 0;
+    }
+    #preview blockquote {
+      margin: 1rem 0;
+      padding: 0.25rem 1rem;
+      border-left: 4px solid var(--border);
+      color: var(--muted);
+    }
+    #preview table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 1rem 0;
+    }
+    #preview th, #preview td {
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    #preview th { background: var(--panel-bg); }
+    #preview img { max-width: 100%; }
+
+    @media (max-width: 768px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      main.editor-closed {
+        grid-template-rows: 1fr;
+      }
+      #editor-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Markdown Viewer</h1>
+    <div class="controls">
+      <button id="toggle-editor" type="button">Hide Markdown</button>
+      <label class="file-label" for="file-input">Open .md File</label>
+      <input type="file" id="file-input" accept=".md,.markdown,.txt" />
+      <button id="copy-md" type="button">Copy Markdown</button>
+      <button id="copy-html" type="button">Copy HTML</button>
+      <a
+        id="github-link"
+        class="btn-link"
+        href="https://github.com/rodispantelis/tools"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open GitHub"
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+        </svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <section id="editor-pane" aria-label="Markdown code editor">
+      <div class="pane-header">
+        <span>MARKDOWN</span>
+        <button id="close-editor" type="button" title="Close Markdown panel" >×</button>
+      </div>
+      <textarea id="editor" placeholder="Type Markdown code or open a file."></textarea>
+    </section>
+    <article id="preview"></article>
+  </main>
+
+  <script>
+    const workspace = document.getElementById("workspace");
+    const editorPane = document.getElementById("editor-pane");
+    const editor = document.getElementById("editor");
+    const preview = document.getElementById("preview");
+    const fileInput = document.getElementById("file-input");
+    const copyMdBtn = document.getElementById("copy-md");
+    const copyHtmlBtn = document.getElementById("copy-html");
+    const toggleEditorBtn = document.getElementById("toggle-editor");
+    const closeEditorBtn = document.getElementById("close-editor");
+
+    marked.setOptions({ gfm: true, breaks: true });
+
+    function render() {
+      const rawHtml = marked.parse(editor.value);
+      preview.innerHTML = DOMPurify.sanitize(rawHtml);
+    }
+
+    function setEditorOpen(isOpen) {
+      workspace.classList.toggle("editor-closed", !isOpen);
+      toggleEditorBtn.textContent = isOpen ? "Hide Markdown" : "Show Markdown";
+      toggleEditorBtn.setAttribute("aria-expanded", String(isOpen));
+      if (isOpen) {
+        editor.focus();
+      }
+    }
+
+    toggleEditorBtn.addEventListener("click", () => {
+      const isCurrentlyClosed = workspace.classList.contains("editor-closed");
+      setEditorOpen(isCurrentlyClosed);
+    });
+
+    closeEditorBtn.addEventListener("click", () => {
+      setEditorOpen(false);
+    });
+
+
+
+    editor.addEventListener("input", render);
+
+    // Open file via file picker
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        editor.value = event.target.result;
+        render();
+      };
+      reader.readAsText(file);
+    });
+
+    // Drag-and-drop file support
+    editor.addEventListener("dragover", (e) => e.preventDefault());
+    editor.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        editor.value = event.target.result;
+        render();
+      };
+      reader.readAsText(file);
+    });
+
+    async function copyText(text, button, defaultLabel) {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied!";
+      } catch {
+        button.textContent = "Copy failed";
+      }
+      setTimeout(() => {
+        button.textContent = defaultLabel;
+      }, 1500);
+    }
+
+    // Copy raw Markdown to clipboard
+    copyMdBtn.addEventListener("click", () => {
+      copyText(editor.value, copyMdBtn, "Copy Markdown");
+    });
+
+    // Copy rendered HTML to clipboard
+    copyHtmlBtn.addEventListener("click", () => {
+      copyText(preview.innerHTML, copyHtmlBtn, "Copy HTML");
+    });
+
+    render();
+  </script>
+</body>
+</html>
