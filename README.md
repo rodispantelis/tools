@@ -1,6 +1,6 @@
 # tools
 
-* **md-viewer** An AI generated markdown viewer. [Open it](https://rodispantelis.github.io/tools/md-viewer/).
+* **md-viewer** An AI generated markdown viewer. [Open it](https://rodispantelis.github.io/tools/md-viewer/index.html).
 
 * **readBIGfiles** is an application for viewing and editing really big files.
 Choose a file, set the number of lines to be displayed on every screen
